@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>人造衛星軌道模擬</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#e9eff6;
+    --panel:#ffffff;
+    --panel-soft:#f2f7fb;
+    --ink:#123a5f;
+    --ink-soft:#4a6480;
+    --teal:#0e7c86;
+    --teal-soft:#e0f2f3;
+    --orange:#d96c1e;
+    --orange-soft:#fdf0e3;
+    --line:#cfdde9;
+    --shadow:0 10px 34px rgba(18,58,95,.12);
+    --btn-ink:#ffffff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0a1524;
+      --panel:#12233c;
+      --panel-soft:#0e1d33;
+      --ink:#eaf2fb;
+      --ink-soft:#a9c0d8;
+      --teal:#2bb3bf;
+      --teal-soft:#123a42;
+      --orange:#f59a4e;
+      --orange-soft:#3a2a18;
+      --line:#27405f;
+      --shadow:0 10px 34px rgba(0,0,0,.4);
+      --btn-ink:#06222b;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  main{max-width:1320px;margin:0 auto;padding:28px 28px 36px}
+  header{margin:4px 2px 22px}
+  .eyebrow{font-size:17px;font-weight:700;letter-spacing:.14em;color:var(--teal);margin:0 0 6px}
+  h1{font-size:clamp(34px,4.6vw,54px);font-weight:900;line-height:1.15;margin:0;letter-spacing:.01em}
+  .subtitle{font-size:clamp(17px,2vw,21px);color:var(--ink-soft);margin:10px 0 0;line-height:1.6}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:26px;align-items:start}
+
+  /* ---------- 畫布 ---------- */
+  .stage{
+    background:radial-gradient(120% 120% at 50% 42%,#17365e 0%,#0c1f3c 55%,#071426 100%);
+    border-radius:22px;
+    box-shadow:var(--shadow);
+    padding:18px 18px 14px;
+  }
+  canvas{display:block;width:100%;aspect-ratio:1/1;max-height:74vh;margin:0 auto}
+  .stage-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    padding:10px 4px 2px;color:#dcebfb;
+  }
+  .orbit-name{font-size:clamp(18px,2.2vw,23px);font-weight:700}
+  .orbit-name .tag{
+    display:inline-block;background:rgba(43,179,191,.22);color:#8fe6ee;border:1px solid rgba(143,230,238,.45);
+    border-radius:999px;padding:2px 14px;margin-right:10px;font-size:.82em;font-weight:700;vertical-align:2px;
+  }
+  .stage-note{font-size:14px;color:#93aecb;margin:2px 4px 4px}
+  button{font-family:inherit;cursor:pointer}
+  .pause-btn{
+    min-height:48px;padding:10px 22px;border-radius:999px;border:1.5px solid rgba(220,235,251,.55);
+    background:transparent;color:#eaf4ff;font-size:18px;font-weight:700;
+  }
+  .pause-btn:hover{background:rgba(220,235,251,.12)}
+  .pause-btn:focus-visible,.preset:focus-visible,.guess-btn:focus-visible,.reveal-btn:focus-visible,.ghost-btn:focus-visible{
+    outline:3px solid var(--orange);outline-offset:2px;
+  }
+
+  /* ---------- 右側控制 ---------- */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:26px 28px}
+  .panel + .panel{margin-top:22px}
+  .panel h2{font-size:21px;font-weight:900;margin:0 0 16px;letter-spacing:.02em}
+
+  .presets{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .preset{
+    min-height:64px;padding:10px 8px;border-radius:16px;border:2px solid var(--line);
+    background:var(--panel-soft);color:var(--ink);font-size:19px;font-weight:700;line-height:1.35;
+  }
+  .preset small{display:block;font-size:15px;font-weight:500;color:var(--ink-soft);margin-top:2px}
+  .preset:hover{border-color:var(--teal)}
+  .preset[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:var(--btn-ink)}
+  .preset[aria-pressed="true"] small{color:inherit;opacity:.85}
+
+  .slider-block{margin-top:28px}
+  .r-line{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .r-line label{font-size:22px;font-weight:900}
+  .r-value{font-size:clamp(30px,3.4vw,40px);font-weight:900;color:var(--teal);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .h-line{font-size:clamp(18px,2.2vw,22px);color:var(--ink-soft);margin-top:4px;font-variant-numeric:tabular-nums}
+  .h-line strong{color:var(--ink);font-weight:700}
+  input[type="range"]{
+    -webkit-appearance:none;appearance:none;width:100%;height:52px;background:transparent;margin:8px 0 0;cursor:pointer;
+    --fill:1%;
+  }
+  input[type="range"]::-webkit-slider-runnable-track{
+    height:12px;border-radius:999px;
+    background:linear-gradient(to right,var(--teal) 0,var(--teal) var(--fill),var(--line) var(--fill),var(--line) 100%);
+  }
+  input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:38px;height:38px;border-radius:50%;
+    background:var(--panel);border:4px solid var(--teal);margin-top:-13px;
+    box-shadow:0 3px 10px rgba(0,0,0,.25);
+  }
+  input[type="range"]::-moz-range-track{height:12px;border-radius:999px;background:var(--line)}
+  input[type="range"]::-moz-range-progress{height:12px;border-radius:999px;background:var(--teal)}
+  input[type="range"]::-moz-range-thumb{
+    width:30px;height:30px;border-radius:50%;background:var(--panel);border:4px solid var(--teal);
+    box-shadow:0 3px 10px rgba(0,0,0,.25);
+  }
+  input[type="range"]:focus-visible{outline:3px solid var(--orange);outline-offset:4px;border-radius:12px}
+  .slider-ends{display:flex;justify-content:space-between;font-size:15px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+
+  /* ---------- 數值 ---------- */
+  .readouts{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .readout{background:var(--panel-soft);border:1px solid var(--line);border-radius:18px;padding:18px 16px 16px;text-align:center}
+  .readout .name{font-size:19px;font-weight:900}
+  .readout .formula{font-size:16px;color:var(--ink-soft);margin-top:2px}
+  .readout .value{
+    font-size:clamp(28px,3.2vw,40px);font-weight:900;line-height:1.25;margin-top:10px;
+    font-variant-numeric:tabular-nums;white-space:nowrap;
+  }
+  .readout .unit{font-size:17px;font-weight:700;color:var(--ink-soft)}
+  .readout .sub{font-size:16px;color:var(--ink-soft);min-height:1.5em;font-variant-numeric:tabular-nums}
+  .ratio{
+    display:inline-block;margin-top:10px;background:var(--teal-soft);color:var(--teal);
+    border-radius:999px;padding:4px 16px;font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap;
+  }
+  .reference{font-size:16.5px;color:var(--ink-soft);line-height:1.7;margin:18px 2px 0;text-align:center}
+  .reference strong{color:var(--ink)}
+
+  /* ---------- 先猜再看 ---------- */
+  .guess-panel{border-color:var(--orange)}
+  .guess-panel h2{color:var(--orange)}
+  .guess-desc{font-size:18px;line-height:1.75;color:var(--ink-soft);margin:0 0 18px}
+  .guess-btn{
+    width:100%;min-height:60px;border:none;border-radius:16px;background:var(--orange);color:#fff;
+    font-size:22px;font-weight:900;padding:14px 18px;
+  }
+  .guess-btn:hover{filter:brightness(1.07)}
+  .guess-btn:disabled{background:var(--line);color:var(--ink-soft);cursor:not-allowed;filter:none}
+  .guess-hint{font-size:16px;color:var(--ink-soft);margin:12px 2px 0;line-height:1.6}
+  .guess-question{
+    display:none;background:var(--orange-soft);border-radius:16px;padding:20px 22px;margin-top:18px;
+  }
+  .guess-question.show{display:block}
+  .guess-question .q{font-size:clamp(20px,2.4vw,25px);font-weight:900;line-height:1.6;margin:0}
+  .guess-question .q-sub{font-size:18px;color:var(--ink-soft);line-height:1.7;margin:8px 0 0}
+  .guess-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
+  .reveal-btn{
+    min-height:56px;padding:12px 30px;border:none;border-radius:14px;background:var(--teal);color:var(--btn-ink);
+    font-size:21px;font-weight:900;
+  }
+  .ghost-btn{
+    min-height:56px;padding:12px 24px;border-radius:14px;border:2px solid var(--line);
+    background:transparent;color:var(--ink);font-size:19px;font-weight:700;
+  }
+  .answer{display:none;margin-top:20px}
+  .answer.show{display:block}
+  .answer table{width:100%;border-collapse:collapse;font-size:clamp(17px,2.1vw,21px);font-variant-numeric:tabular-nums}
+  .answer th,.answer td{padding:12px 10px;text-align:center;border-bottom:1px solid var(--line)}
+  .answer th{color:var(--ink-soft);font-size:.85em;font-weight:700}
+  .answer td.factor{font-weight:900;color:var(--orange);font-size:1.25em;white-space:nowrap}
+  .answer .conclusion{font-size:19px;line-height:1.75;margin:16px 2px 0}
+  .answer .conclusion strong{color:var(--orange)}
+
+  footer{
+    margin-top:30px;text-align:center;
+    font-size:clamp(21px,3vw,30px);font-weight:900;letter-spacing:.02em;
+    background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
+    padding:24px 18px;line-height:1.7;
+  }
+  footer .sep{color:var(--teal);margin:0 .35em}
+  footer small{display:block;font-size:15px;font-weight:500;color:var(--ink-soft);margin-top:6px;letter-spacing:0}
+
+  @media (max-width:900px){
+    main{padding:20px 16px 28px}
+    .layout{grid-template-columns:1fr;gap:20px}
+    canvas{max-height:none}
+    .panel{padding:22px 20px}
+  }
+  @media (max-width:560px){
+    .presets{grid-template-columns:1fr}
+    .preset{min-height:56px}
+    .readouts{grid-template-columns:1fr}
+    .readout{padding:16px}
+    .stage-bar{justify-content:center;text-align:center}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">高二物理・萬有引力與人造衛星</p>
+    <h1>人造衛星軌道模擬</h1>
+    <p class="subtitle">拖動滑桿改變軌道半徑，觀察衛星的速率、週期與向心加速度如何一起變化。</p>
+  </header>
+
+  <div class="layout">
+    <section class="stage" aria-label="衛星軌道動畫">
+      <canvas id="scene"></canvas>
+      <div class="stage-bar">
+        <div class="orbit-name"><span class="tag">目前軌道</span><span id="orbitName">國際太空站</span></div>
+        <button class="pause-btn" id="pauseBtn" type="button">❚❚ 暫停</button>
+      </div>
+      <p class="stage-note">地球與軌道的相對大小依比例繪製，畫面會自動縮放；綠色箭頭為速率方向，橘色箭頭為向心加速度方向。</p>
+    </section>
+
+    <div>
+      <section class="panel" aria-label="軌道半徑控制">
+        <h2>選擇軌道</h2>
+        <div class="presets">
+          <button class="preset" type="button" data-x="1.06" data-name="國際太空站" aria-pressed="true">國際太空站<small>r ≈ 1.06R</small></button>
+          <button class="preset" type="button" data-x="4.17" data-name="GPS 衛星" aria-pressed="false">GPS 衛星<small>r ≈ 4.17R</small></button>
+          <button class="preset" type="button" data-x="6.6" data-name="同步衛星" aria-pressed="false">同步衛星<small>r ≈ 6.6R</small></button>
+        </div>
+
+        <div class="slider-block">
+          <div class="r-line">
+            <label for="radius">軌道半徑 r</label>
+            <span class="r-value" id="rValue">1.06 R</span>
+          </div>
+          <p class="h-line">高度 h = r − R = <strong id="hValue">0.06 R</strong>，約 <strong id="hKm">382 km</strong></p>
+          <input type="range" id="radius" min="1.05" max="10" step="0.01" value="1.06"
+                 aria-label="軌道半徑，以地球半徑 R 為單位" />
+          <div class="slider-ends"><span>1.05R（貼近地表）</span><span>10R</span></div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="即時計算結果">
+        <div class="readouts">
+          <div class="readout">
+            <div class="name">軌道速率 v</div>
+            <div class="formula">v = √(GM/r)</div>
+            <div class="value"><span id="vValue">7.68</span> <span class="unit">km/s</span></div>
+            <div class="sub" id="vSub"></div>
+            <span class="ratio" id="vRatio">v/v₀ = 0.97</span>
+          </div>
+          <div class="readout">
+            <div class="name">週期 T</div>
+            <div class="formula">T = 2π√(r³/GM)</div>
+            <div class="value"><span id="tValue">92.1</span> <span class="unit" id="tUnit">分鐘</span></div>
+            <div class="sub" id="tSub"></div>
+            <span class="ratio" id="tRatio">T/T₀ = 1.09</span>
+          </div>
+          <div class="readout">
+            <div class="name">向心加速度 a</div>
+            <div class="formula">a = GM/r²</div>
+            <div class="value"><span id="aValue">8.74</span> <span class="unit">m/s²</span></div>
+            <div class="sub" id="aSub"></div>
+            <span class="ratio" id="aRatio">a/a₀ = 0.89</span>
+          </div>
+        </div>
+        <p class="reference">
+          比較基準（地表附近圓軌道，r = R）：<strong>v₀ ≈ 7.9 km/s</strong>、<strong>T₀ ≈ 84.6 分鐘</strong>、<strong>a₀ ≈ 9.8 m/s²</strong><br />
+          GM = 3.986×10¹⁴ m³/s²，R ≈ 6371 km
+        </p>
+      </section>
+
+      <section class="panel guess-panel" aria-label="先猜再看">
+        <h2>先猜再看</h2>
+        <p class="guess-desc">把軌道半徑變成目前的 4 倍——先別看答案，猜猜看 v、T、a 各變成原來的幾倍？</p>
+        <button class="guess-btn" id="guessBtn" type="button">r 變成 4 倍，先猜再看</button>
+        <p class="guess-hint" id="guessHint"></p>
+
+        <div class="guess-question" id="guessQuestion">
+          <p class="q" id="guessQ"></p>
+          <p class="q-sub" id="guessQSub">上面的 v、T、a 已先遮住。先和同學討論、說出你的猜測，再按「顯示答案」。</p>
+          <div class="guess-actions">
+            <button class="reveal-btn" id="revealBtn" type="button">顯示答案</button>
+            <button class="ghost-btn" id="cancelGuessBtn" type="button">取消</button>
+          </div>
+          <div class="answer" id="answer">
+            <table>
+              <thead><tr><th></th><th>原來</th><th>r 變 4 倍後</th><th>變成</th></tr></thead>
+              <tbody id="answerBody"></tbody>
+            </table>
+            <p class="conclusion">r 變 4 倍：<strong>v 變 1/2、T 變 8 倍、a 變 1/16</strong>。週期變 8 倍，正是克卜勒第三定律 T² ∝ r³ 的結果。</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    v ∝ 1/√r<span class="sep">·</span>T ∝ r<sup>3/2</sup><span class="sep">·</span>a ∝ 1/r²
+    <small>軌道愈高，跑得愈慢、繞一圈愈久、向心加速度愈小。</small>
+  </footer>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var GM = 3.986e14;          /* m^3/s^2 */
+  var R_M = 6371e3;           /* 地球半徑 m */
+  var R_KM = 6371;
+  var X_MIN = 1.05, X_MAX = 10;
+
+  var slider   = document.getElementById("radius");
+  var rValue   = document.getElementById("rValue");
+  var hValue   = document.getElementById("hValue");
+  var hKm      = document.getElementById("hKm");
+  var orbitName= document.getElementById("orbitName");
+  var pauseBtn = document.getElementById("pauseBtn");
+  var presetBtns = Array.prototype.slice.call(document.querySelectorAll(".preset"));
+  var guessBtn = document.getElementById("guessBtn");
+  var guessHint= document.getElementById("guessHint");
+  var guessQuestion = document.getElementById("guessQuestion");
+  var guessQ   = document.getElementById("guessQ");
+  var guessQSub= document.getElementById("guessQSub");
+  var revealBtn= document.getElementById("revealBtn");
+  var cancelGuessBtn = document.getElementById("cancelGuessBtn");
+  var answer   = document.getElementById("answer");
+  var answerBody = document.getElementById("answerBody");
+
+  var els = {
+    v: document.getElementById("vValue"), vSub: document.getElementById("vSub"), vRatio: document.getElementById("vRatio"),
+    t: document.getElementById("tValue"), tUnit: document.getElementById("tUnit"), tSub: document.getElementById("tSub"), tRatio: document.getElementById("tRatio"),
+    a: document.getElementById("aValue"), aSub: document.getElementById("aSub"), aRatio: document.getElementById("aRatio")
+  };
+
+  var x = 1.06;               /* r / R */
+  var displayX = x;           /* 畫面縮放用的平滑值 */
+  var angle = -0.6;
+  var playing = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var guess = null;           /* {oldX,newX,oldVals,revealed} */
+
+  function physics(xx){
+    var r = xx * R_M;
+    return {
+      v: Math.sqrt(GM / r) / 1000,                    /* km/s */
+      tMin: 2 * Math.PI * Math.sqrt(r*r*r / GM) / 60,
+      a: GM / (r * r),                                /* m/s^2 */
+      vRatio: 1 / Math.sqrt(xx),
+      tRatio: Math.pow(xx, 1.5),
+      aRatio: 1 / (xx * xx)
+    };
+  }
+  function fmtRatio(n){ return n < 0.1 ? n.toFixed(3) : n.toFixed(2); }
+  function fmtA(n){ return n >= 1 ? n.toFixed(2) : n.toFixed(3); }
+  function fmtKm(n){ return Math.round(n).toLocaleString("zh-Hant"); }
+  function fmtT(tMin){
+    if (tMin < 180) return { main: tMin.toFixed(1), unit: "分鐘", sub: "" };
+    return { main: (tMin/60).toFixed(2), unit: "小時", sub: "約 " + Math.round(tMin).toLocaleString("zh-Hant") + " 分鐘" };
+  }
+
+  function updateReadouts(){
+    var p = physics(x);
+    rValue.textContent = x.toFixed(2) + " R";
+    hValue.textContent = (x - 1).toFixed(2) + " R";
+    hKm.textContent = fmtKm((x - 1) * R_KM) + " km";
+    slider.style.setProperty("--fill", ((x - X_MIN) / (X_MAX - X_MIN) * 100) + "%");
+
+    if (guess && !guess.revealed){
+      els.v.textContent = "？"; els.vSub.textContent = ""; els.vRatio.textContent = "v/v₀ = ？";
+      els.t.textContent = "？"; els.tUnit.textContent = ""; els.tSub.textContent = ""; els.tRatio.textContent = "T/T₀ = ？";
+      els.a.textContent = "？"; els.aSub.textContent = ""; els.aRatio.textContent = "a/a₀ = ？";
+    } else {
+      var t = fmtT(p.tMin);
+      els.v.textContent = p.v.toFixed(2); els.vSub.textContent = "";
+      els.vRatio.textContent = "v/v₀ = " + fmtRatio(p.vRatio);
+      els.t.textContent = t.main; els.tUnit.textContent = t.unit; els.tSub.textContent = t.sub;
+      els.tRatio.textContent = "T/T₀ = " + fmtRatio(p.tRatio);
+      els.a.textContent = fmtA(p.a); els.aSub.textContent = "";
+      els.aRatio.textContent = "a/a₀ = " + fmtRatio(p.aRatio);
+    }
+
+    /* 先猜再看按鈕可用狀態 */
+    if (!guess){
+      if (x * 4 <= X_MAX + 1e-9){
+        guessBtn.disabled = false;
+        guessHint.textContent = "目前 r = " + x.toFixed(2) + "R，按下後會變成 " + (x*4).toFixed(2) + "R。";
+      } else {
+        guessBtn.disabled = true;
+        guessHint.textContent = "目前 r = " + x.toFixed(2) + "R，變 4 倍會超過上限 10R。先把 r 調到 2.50R 以下再試。";
+      }
+    }
+  }
+
+  function setPresetState(name){
+    presetBtns.forEach(function(b){
+      b.setAttribute("aria-pressed", b.getAttribute("data-name") === name ? "true" : "false");
+    });
+    orbitName.textContent = name || "自訂軌道";
+  }
+
+  function cancelGuess(){
+    guess = null;
+    guessQuestion.classList.remove("show");
+    answer.classList.remove("show");
+    guessBtn.disabled = false;
+    updateReadouts();
+  }
+
+  function setX(newX, presetName){
+    x = Math.min(X_MAX, Math.max(X_MIN, newX));
+    slider.value = x;
+    if (presetName){
+      setPresetState(presetName);
+    } else {
+      var match = null;
+      presetBtns.forEach(function(b){
+        if (Math.abs(parseFloat(b.getAttribute("data-x")) - x) < 0.005) match = b.getAttribute("data-name");
+      });
+      setPresetState(match);
+    }
+    updateReadouts();
+  }
+
+  slider.addEventListener("input", function(){
+    if (guess) cancelGuess();
+    setX(parseFloat(slider.value));
+  });
+
+  presetBtns.forEach(function(b){
+    b.addEventListener("click", function(){
+      if (guess) cancelGuess();
+      setX(parseFloat(b.getAttribute("data-x")), b.getAttribute("data-name"));
+    });
+  });
+
+  guessBtn.addEventListener("click", function(){
+    if (x * 4 > X_MAX + 1e-9) return;
+    guess = { oldX: x, newX: x * 4, oldVals: physics(x), revealed: false };
+    guessBtn.disabled = true;
+    guessHint.textContent = "";
+    guessQ.textContent = "r 從 " + guess.oldX.toFixed(2) + "R 變成 " + guess.newX.toFixed(2) + "R（4 倍）：v、T、a 各變成原來的幾倍？";
+    guessQSub.style.display = "";
+    revealBtn.style.display = "";
+    cancelGuessBtn.textContent = "取消";
+    answer.classList.remove("show");
+    guessQuestion.classList.add("show");
+    setX(guess.newX);
+  });
+
+  revealBtn.addEventListener("click", function(){
+    if (!guess) return;
+    guess.revealed = true;
+    var o = guess.oldVals, n = physics(guess.newX);
+    var ot = fmtT(o.tMin), nt = fmtT(n.tMin);
+    answerBody.innerHTML =
+      "<tr><td><strong>v</strong></td><td>" + o.v.toFixed(2) + " km/s</td><td>" + n.v.toFixed(2) + " km/s</td><td class='factor'>1/2</td></tr>" +
+      "<tr><td><strong>T</strong></td><td>" + ot.main + " " + ot.unit + "</td><td>" + nt.main + " " + nt.unit + "</td><td class='factor'>8 倍</td></tr>" +
+      "<tr><td><strong>a</strong></td><td>" + fmtA(o.a) + " m/s²</td><td>" + fmtA(n.a) + " m/s²</td><td class='factor'>1/16</td></tr>";
+    answer.classList.add("show");
+    guessQSub.style.display = "none";
+    revealBtn.style.display = "none";
+    cancelGuessBtn.textContent = "完成";
+    updateReadouts();
+  });
+
+  cancelGuessBtn.addEventListener("click", cancelGuess);
+
+  function updatePauseBtn(){
+    pauseBtn.textContent = playing ? "❚❚ 暫停" : "▶ 繼續";
+    pauseBtn.setAttribute("aria-label", playing ? "暫停衛星動畫" : "繼續衛星動畫");
+  }
+  pauseBtn.addEventListener("click", function(){
+    playing = !playing;
+    updatePauseBtn();
+  });
+  updatePauseBtn();
+
+  /* ---------------- 畫布 ---------------- */
+  var canvas = document.getElementById("scene");
+  var ctx = canvas.getContext("2d");
+  var W = 0, H = 0;
+
+  /* 固定種子的星星，避免閃爍 */
+  var stars = [];
+  (function(){
+    var seed = 42;
+    function rnd(){ seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+    for (var i = 0; i < 110; i++) stars.push({ x: rnd(), y: rnd(), r: 0.6 + rnd() * 1.5, a: 0.25 + rnd() * 0.65 });
+  })();
+
+  function resize(){
+    var rect = canvas.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = rect.width; H = rect.height;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
+  window.addEventListener("resize", resize);
+  resize();
+
+  function arrow(x1, y1, x2, y2, color, width){
+    var ang = Math.atan2(y2 - y1, x2 - x1);
+    var head = 13;
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - head * Math.cos(ang - 0.42), y2 - head * Math.sin(ang - 0.42));
+    ctx.lineTo(x2 - head * Math.cos(ang + 0.42), y2 - head * Math.sin(ang + 0.42));
+    ctx.closePath(); ctx.fill();
+  }
+
+  function drawEarth(cx, cy, er){
+    /* 大氣光暈 */
+    var glow = ctx.createRadialGradient(cx, cy, er * 0.9, cx, cy, er * 1.22);
+    glow.addColorStop(0, "rgba(90,170,255,0.35)");
+    glow.addColorStop(1, "rgba(90,170,255,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(cx, cy, er * 1.22, 0, Math.PI * 2); ctx.fill();
+
+    var g = ctx.createRadialGradient(cx - er * 0.35, cy - er * 0.4, er * 0.15, cx, cy, er * 1.05);
+    g.addColorStop(0, "#7cc4f5");
+    g.addColorStop(0.55, "#2f7fd0");
+    g.addColorStop(1, "#174a86");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, er, 0, Math.PI * 2); ctx.fill();
+
+    /* 大陸（示意） */
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, er, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = "rgba(88,190,122,0.88)";
+    var blobs = [
+      [-0.45,-0.42,0.30,0.20,-0.5],[0.28,-0.55,0.27,0.16,0.4],[0.55,0.02,0.20,0.30,0.2],
+      [-0.22,0.32,0.20,0.30,0.5],[-0.66,0.18,0.16,0.22,-0.3],[0.05,-0.12,0.18,0.14,0.1],
+      [0.38,0.48,0.22,0.15,-0.4]
+    ];
+    blobs.forEach(function(b){
+      ctx.beginPath();
+      ctx.ellipse(cx + b[0]*er, cy + b[1]*er, b[2]*er, b[3]*er, b[4], 0, Math.PI*2);
+      ctx.fill();
+    });
+    /* 極冠 */
+    ctx.fillStyle = "rgba(240,248,255,0.85)";
+    ctx.beginPath(); ctx.ellipse(cx, cy - er*0.97, er*0.34, er*0.10, 0, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx, cy + er*0.98, er*0.42, er*0.09, 0, 0, Math.PI*2); ctx.fill();
+    /* 夜側陰影 */
+    var shade = ctx.createRadialGradient(cx - er*0.5, cy - er*0.5, er*0.4, cx + er*0.4, cy + er*0.4, er*1.5);
+    shade.addColorStop(0, "rgba(0,0,0,0)");
+    shade.addColorStop(1, "rgba(2,10,28,0.28)");
+    ctx.fillStyle = shade;
+    ctx.fillRect(cx - er, cy - er, er*2, er*2);
+    ctx.restore();
+
+    ctx.strokeStyle = "rgba(170,220,255,0.65)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(cx, cy, er, 0, Math.PI * 2); ctx.stroke();
+
+    if (er > 34){
+      ctx.fillStyle = "rgba(255,255,255,0.95)";
+      ctx.font = "700 " + Math.max(15, Math.min(24, er * 0.24)) + "px 'Noto Sans TC',sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("地球", cx, cy);
+    }
+  }
+
+  function drawSatellite(sx, sy, tangentAng, scale){
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(tangentAng);
+    ctx.scale(scale, scale);
+    /* 太陽能板 */
+    ctx.fillStyle = "#2b6cb8";
+    ctx.strokeStyle = "#9fd0f5"; ctx.lineWidth = 1.2;
+    [-1, 1].forEach(function(s){
+      ctx.beginPath(); ctx.rect(s * 13, -6.5, s * 24, 13); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(s * 21, -6.5); ctx.lineTo(s * 21, 6.5);
+      ctx.moveTo(s * 29, -6.5); ctx.lineTo(s * 29, 6.5);
+      ctx.stroke();
+    });
+    ctx.strokeStyle = "#cfe6fa"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(-13, 0); ctx.lineTo(13, 0); ctx.stroke();
+    /* 本體 */
+    var g = ctx.createLinearGradient(-9, -9, 9, 9);
+    g.addColorStop(0, "#f4f8fc"); g.addColorStop(1, "#aebfd2");
+    ctx.fillStyle = g;
+    ctx.strokeStyle = "#5b7a99"; ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(-9, -9, 18, 18, 4); else ctx.rect(-9, -9, 18, 18);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#f59a4e";
+    ctx.beginPath(); ctx.arc(0, 0, 3.4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function draw(){
+    if (!W || !H) return;
+    ctx.clearRect(0, 0, W, H);
+
+    stars.forEach(function(s){
+      ctx.fillStyle = "rgba(220,238,255," + s.a + ")";
+      ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
+    });
+
+    var cx = W / 2, cy = H / 2;
+    var orbitR = Math.min(W, H) * 0.40;
+    var earthR = orbitR / displayX;
+    var sx = cx + orbitR * Math.cos(angle);
+    var sy = cy + orbitR * Math.sin(angle);
+
+    /* 軌道 */
+    ctx.strokeStyle = "rgba(143,230,238,0.75)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 7]);
+    ctx.beginPath(); ctx.arc(cx, cy, orbitR, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+
+    drawEarth(cx, cy, earthR);
+
+    /* 半徑線 r（畫在地球之上，標籤放在地表與衛星之間或線段中點旁） */
+    ctx.strokeStyle = "rgba(255,255,255,0.6)";
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(sx, sy); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI * 2); ctx.fill();
+    var labelFrac = Math.min(0.92, Math.max(0.45, (earthR / orbitR + 1) / 2));
+    var mx = cx + orbitR * labelFrac * Math.cos(angle);
+    var my = cy + orbitR * labelFrac * Math.sin(angle);
+    ctx.font = "900 24px 'Noto Sans TC',sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("r", mx - Math.sin(angle) * 20, my + Math.cos(angle) * 20);
+
+    /* 速率箭頭（切線方向，長度隨 v 略縮放） */
+    var vLen = 34 + 46 / Math.sqrt(displayX);
+    var tx = -Math.sin(angle), ty = Math.cos(angle);
+    arrow(sx + tx * 16, sy + ty * 16, sx + tx * (16 + vLen), sy + ty * (16 + vLen), "#2ee6a8", 4.5);
+    ctx.font = "900 24px 'Noto Sans TC',sans-serif";
+    ctx.fillStyle = "#2ee6a8";
+    ctx.fillText("v", sx + tx * (30 + vLen), sy + ty * (30 + vLen));
+
+    /* 向心加速度箭頭（指向地心） */
+    var aLen = 30 + 40 / displayX;
+    var ax = -Math.cos(angle), ay = -Math.sin(angle);
+    /* 地球很大時（低軌道）箭頭起點避開衛星本體即可，長度不超過與地表的距離太多 */
+    var maxALen = Math.max(26, orbitR - earthR - 6);
+    aLen = Math.min(aLen, maxALen + 30);
+    arrow(sx + ax * 16, sy + ay * 16, sx + ax * (16 + aLen), sy + ay * (16 + aLen), "#ffb454", 4.5);
+    ctx.fillStyle = "#ffb454";
+    ctx.fillText("a", sx + ax * (18 + aLen / 2) + tx * 20, sy + ay * (18 + aLen / 2) + ty * 20);
+
+    drawSatellite(sx, sy, Math.atan2(ty, tx), Math.max(0.85, Math.min(1.25, W / 560)));
+  }
+
+  var last = null;
+  function frame(ts){
+    if (last === null) last = ts;
+    var dt = Math.min((ts - last) / 1000, 0.05);
+    last = ts;
+    if (playing){
+      /* ω ∝ r^(-3/2)：相對縮放，不用真實時間 */
+      angle += 1.05 * Math.pow(x, -1.5) * dt;
+    }
+    displayX += (x - displayX) * Math.min(1, dt * 5);
+    if (Math.abs(x - displayX) < 0.001) displayX = x;
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  setX(1.06, "國際太空站");
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
